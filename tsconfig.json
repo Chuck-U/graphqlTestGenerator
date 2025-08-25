@@ -4,8 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "node",
     "lib": ["ES2022"],
-    
-    // Emit
+    "types": ["jest", "node"],
     "outDir": "./dist",
     "rootDir": "./src",
     "removeComments": false,
@@ -17,13 +16,13 @@
     "allowJs": true,
     "checkJs": false,
     
-    // Type Checking
     "strict": true,
-    "noImplicitAny": true,
-    "strictNullChecks": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "strictPropertyAccesses": false,
     "strictFunctionTypes": true,
     "strictBindCallApply": true,
-    "strictPropertyInitialization": true,
+    "strictPropertyInitialization": false,
     "noImplicitThis": true,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,

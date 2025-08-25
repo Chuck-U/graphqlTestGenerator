@@ -1,30 +1,28 @@
-import { readFile } from 'fs/promises'
-import { randBoolean, randNumber, randWord, randText, randUuid, randUrl, randEmail, randUserName, randPhoneNumber, randPassword, randCity, randStreetAddress, randZipCode, randPastDate } from '@ngneat/falso'
-import { extractPostmanEndpoints, isPostmanCollection } from './utils/postmanUtils'
+import fs from 'fs'
+import {
+  randBoolean,
+  randNumber,
+  randWord,
+  randText,
+  randUuid,
+  randUrl,
+  randEmail,
+  randUserName,
+  randPhoneNumber,
+  randPassword,
+  randCity,
+  randStreetAddress,
+  randZipCode,
+  randPastDate
+} from '@ngneat/falso'
+import {
+  extractPostmanEndpoints,
+  isPostmanCollection
+} from './utils/postmanUtils'
+import { isNonEmptyObject, isNonEmptyArray } from './utils/checks'
+import { ArtilleryRequest, Endpoint, ArtilleryScript } from './types/shared'
+export type ProtoObject = Record<string, unknown>
 
-export type AnyObj = Record<string, unknown>
-
-export type Endpoint = {
-  name: string
-  method: string
-  url: string
-  headers?: Record<string, string>
-  qs?: Record<string, string | number | boolean>
-  json?: unknown
-  body?: string
-}
-
-type ArtilleryScript = {
-  config: {
-    target?: string
-    phases: { duration: number; arrivalRate: number }[]
-    // Keep config simple & portable; users can extend later
-  }
-  scenarios: {
-    name: string
-    flow: AnyObj[]
-  }[]
-}
 
 export async function parseSchema(schema: unknown): Promise<string> {
   const root = await loadSchema(schema)
@@ -44,7 +42,7 @@ export async function parseSchema(schema: unknown): Promise<string> {
     scenarios: [
       {
         name: 'Auto-generated scenario',
-        flow: endpoints.map(toArtilleryStep)
+        flow: endpoints.map(toArtilleryStep) as ProtoObject[]
       }
     ]
   }
@@ -54,48 +52,68 @@ export async function parseSchema(schema: unknown): Promise<string> {
 
 // ---------- Loaders ----------
 
-async function loadSchema(schema: unknown): Promise<AnyObj> {
+async function loadSchema(schema: unknown): Promise<ProtoObject> {
   if (typeof schema === 'string') {
-    const text = await readFile(schema, 'utf-8')
-    return JSON.parse(text) as AnyObj
+    const text = fs.readFileSync(schema, 'utf-8')
+    return JSON.parse(text) as ProtoObject
   }
   if (typeof schema === 'object' && schema !== null) {
-    return schema as AnyObj
+    return schema as ProtoObject
   }
-  throw new Error('Unsupported schema input. Provide a JSON object or a file path.')
+  throw new Error(
+    'Unsupported schema input. Provide a JSON object or a file path.'
+  )
 }
 
-function isOpenAPI(obj: AnyObj): obj is AnyObj {
-  return typeof (obj as AnyObj).openapi === 'string' || typeof (obj as AnyObj).swagger === 'string'
+function isOpenAPI(obj: ProtoObject): obj is ProtoObject {
+  return (
+    typeof (obj as ProtoObject).openapi === 'string' ||
+    typeof (obj as ProtoObject).swagger === 'string'
+  )
 }
 
 // ---------- OpenAPI extraction ----------
 
-function extractOpenApiEndpoints(root: AnyObj): Endpoint[] {
-  const servers = (root.servers as AnyObj[] | undefined) ?? []
-  const base = typeof servers[0]?.url === 'string' ? (servers[0]?.url as string) : undefined
-  const components = (root.components as AnyObj | undefined) ?? {}
-  const paths = root.paths as AnyObj | undefined
+function extractOpenApiEndpoints(root: ProtoObject): Endpoint[] {
+  const servers = (root.servers as ProtoObject[] | undefined) ?? []
+  const base =
+    typeof servers[0]?.url === 'string'
+      ? (servers[0]?.url as string)
+      : undefined
+  const components = (root.components as ProtoObject | undefined) ?? {}
+  const paths = root.paths as ProtoObject | undefined
   if (!paths || typeof paths !== 'object') return []
 
   const endpoints: Endpoint[] = []
   for (const [pathKey, methods] of Object.entries(paths)) {
     if (!methods || typeof methods !== 'object') continue
-    for (const [methodKey, op] of Object.entries(methods as AnyObj)) {
+    for (const [methodKey, op] of Object.entries(methods as ProtoObject)) {
       const method = methodKey.toUpperCase()
-      if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'].includes(method)) continue
+      if (
+        !['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'].includes(
+          method
+        )
+      )
+        continue
 
-      const opObj = op as AnyObj
+      const opObj = op as ProtoObject
       const operationId = String(opObj.operationId ?? '')
       const name = operationId || `${method} ${pathKey}`
 
-      const params = collectParams(opObj, methods as AnyObj, root as AnyObj)
+      const params = collectParams(
+        opObj,
+        methods as ProtoObject,
+        root as ProtoObject
+      )
       const qs = params.qs
       const headers = params.headers
 
       const { schema, example } = requestBodySchema(opObj)
-      const json =
-        schema ? synthesizeFromJsonSchema(schema, components) : example ? synthesizeFromExample(example) : undefined
+      const json = schema
+        ? synthesizeFromJsonSchema(schema, components)
+        : example
+          ? synthesizeFromExample(example)
+          : undefined
 
       const url = base ? joinUrl(base, pathKey) : pathKey
 
@@ -106,44 +124,59 @@ function extractOpenApiEndpoints(root: AnyObj): Endpoint[] {
   return endpoints
 }
 
-function collectParams(op: AnyObj, _parent: AnyObj, _root: AnyObj): { qs?: Record<string, string | number | boolean>; headers?: Record<string, string> } {
-  const allParams: AnyObj[] = Array.isArray(op.parameters) ? (op.parameters as AnyObj[]) : []
+function collectParams(
+  op: ProtoObject,
+  _parent: ProtoObject,
+  _root: ProtoObject
+): {
+  qs?: Record<string, string | number | boolean>
+  headers?: Record<string, string>
+} {
+  const allParams: ProtoObject[] = Array.isArray(op.parameters)
+    ? (op.parameters as ProtoObject[])
+    : []
   const qs: Record<string, string | number | boolean> = {}
   const headers: Record<string, string> = {}
 
   for (const p of allParams) {
     const loc = String(p.in ?? '')
     const name = String(p.name ?? '')
-    const schema = (p.schema as AnyObj | undefined) ?? {}
+    const schema = (p.schema as ProtoObject | undefined) ?? {}
     const val = synthesizeFromJsonSchema(schema)
     if (!name) continue
     if (loc === 'query') qs[name] = val as string | number | boolean
     if (loc === 'header') headers[name] = String(val)
   }
 
-  return { qs: Object.keys(qs).length ? qs : undefined, headers: Object.keys(headers).length ? headers : undefined }
+  return {
+    qs: Object.keys(qs).length ? qs : undefined,
+    headers: Object.keys(headers).length ? headers : undefined
+  }
 }
 
-function requestBodySchema(op: AnyObj): { schema?: AnyObj; example?: unknown } {
-  const rb = op.requestBody as AnyObj | undefined
+function requestBodySchema(op: ProtoObject): {
+  schema?: ProtoObject
+  example?: unknown
+} {
+  const rb = op.requestBody as ProtoObject | undefined
   if (!rb) return {}
-  const content = rb.content as AnyObj | undefined
+  const content = rb.content as ProtoObject | undefined
   if (!content || typeof content !== 'object') return {}
 
   const jsonLike =
-    (content['application/json'] as AnyObj | undefined) ||
-    (content['application/*+json'] as AnyObj | undefined) ||
-    (content['text/json'] as AnyObj | undefined)
+    (content['application/json'] as ProtoObject | undefined) ||
+    (content['application/*+json'] as ProtoObject | undefined) ||
+    (content['text/json'] as ProtoObject | undefined)
 
   if (!jsonLike) return {}
 
-  const schema = (jsonLike.schema as AnyObj | undefined) ?? undefined
+  const schema = (jsonLike.schema as ProtoObject | undefined) ?? undefined
   const example =
     (jsonLike.example as unknown) ??
     (Array.isArray(jsonLike.examples)
       ? jsonLike.examples[0]
       : jsonLike.examples && typeof jsonLike.examples === 'object'
-        ? Object.values(jsonLike.examples as AnyObj)[0]
+        ? Object.values(jsonLike.examples as ProtoObject)[0]
         : undefined)
 
   return { schema, example }
@@ -158,8 +191,8 @@ export function synthesizeFromExample(example: unknown): unknown {
     return Array.from({ length: len }, () => synthesizeFromExample(example[0]))
   }
   if (typeof example === 'object') {
-    const out: AnyObj = {}
-    for (const [k, v] of Object.entries(example as AnyObj)) {
+    const out: ProtoObject = {}
+    for (const [k, v] of Object.entries(example as ProtoObject)) {
       out[k] = synthesizeFromExample(v)
     }
     return out
@@ -176,7 +209,10 @@ export function synthesizeFromExample(example: unknown): unknown {
   }
 }
 
-function synthesizeFromJsonSchema(schema: AnyObj, components?: AnyObj): unknown {
+function synthesizeFromJsonSchema(
+  schema: ProtoObject,
+  components?: ProtoObject
+): unknown {
   if (!schema || typeof schema !== 'object') return randWord()
 
   // Resolve $ref
@@ -196,30 +232,37 @@ function synthesizeFromJsonSchema(schema: AnyObj, components?: AnyObj): unknown 
 
   // Nullable
   if (schema.nullable === true) {
-    return Math.random() < 0.1 ? null : synthesizeFromJsonSchema({ ...schema, nullable: false }, components)
+    return Math.random() < 0.1
+      ? null
+      : synthesizeFromJsonSchema({ ...schema, nullable: false }, components)
   }
 
   // OneOf/AnyOf/AllOf
   if (Array.isArray(schema.oneOf) && schema.oneOf.length) {
     const pick = schema.oneOf[Math.floor(Math.random() * schema.oneOf.length)]
-    return synthesizeFromJsonSchema(pick as AnyObj, components)
+    return synthesizeFromJsonSchema(pick as ProtoObject, components)
   }
   if (Array.isArray(schema.anyOf) && schema.anyOf.length) {
     const pick = schema.anyOf[Math.floor(Math.random() * schema.anyOf.length)]
-    return synthesizeFromJsonSchema(pick as AnyObj, components)
+    return synthesizeFromJsonSchema(pick as ProtoObject, components)
   }
   if (Array.isArray(schema.allOf) && schema.allOf.length) {
     // Merge shallowly
-    const merged: AnyObj = {}
-    for (const s of schema.allOf as AnyObj[]) {
+    const merged: ProtoObject = {}
+    for (const s of schema.allOf as ProtoObject[]) {
       const val = synthesizeFromJsonSchema(s, components)
-      if (val && typeof val === 'object' && !Array.isArray(val)) Object.assign(merged, val as AnyObj)
+      if (val && typeof val === 'object' && !Array.isArray(val))
+        Object.assign(merged, val as ProtoObject)
     }
     return Object.keys(merged).length ? merged : randWord()
   }
 
   // Primitive synthesis
-  if (type === 'string' || (Array.isArray(type) && type.includes('string')) || (!type && format)) {
+  if (
+    type === 'string' ||
+    (Array.isArray(type) && type.includes('string')) ||
+    (!type && format)
+  ) {
     switch (format) {
       case 'uuid':
       case 'guid':
@@ -270,69 +313,88 @@ function synthesizeFromJsonSchema(schema: AnyObj, components?: AnyObj): unknown 
     return randBoolean()
   }
 
-  if (type === 'array' || (Array.isArray(type) && type.includes('array'))) {
-    const items = (schema.items as AnyObj | undefined) ?? {}
+  if (isNonEmptyArray(type) || (Array.isArray(type) && type.includes('array'))) {
+    const items = (schema.items as ProtoObject | undefined) ?? {}
     const minItems = (schema.minItems as number | undefined) ?? 1
-    const maxItems = (schema.maxItems as number | undefined) ?? Math.max(1, minItems + 2)
-    const len = Math.max(1, Math.min(3, randNumber({ min: minItems, max: maxItems })))
-    return Array.from({ length: len }, () => synthesizeFromJsonSchema(items, components))
+    const maxItems =
+      (schema.maxItems as number | undefined) ?? Math.max(1, minItems + 2)
+    const len = Math.max(
+      1,
+      Math.min(3, randNumber({ min: minItems, max: maxItems }))
+    )
+    return Array.from({ length: len }, () =>
+      synthesizeFromJsonSchema(items, components)
+    )
   }
 
   // object
-  const props = (schema.properties as AnyObj | undefined) ?? {}
-  const required = new Set(Array.isArray(schema.required) ? (schema.required as string[]) : [])
-  const out: AnyObj = {}
+  const props = (schema.properties as ProtoObject | undefined) ?? {}
+  const required = new Set(
+    Array.isArray(schema.required) ? (schema.required as string[]) : []
+  )
+  const out: ProtoObject = {}
   for (const [k, v] of Object.entries(props)) {
     if (!required.has(k) && Math.random() < 0.1) continue
-    out[k] = synthesizeFromJsonSchema(v as AnyObj, components)
+    out[k] = synthesizeFromJsonSchema(v as ProtoObject, components)
   }
   return out
 }
 
-function resolveRef(ref: string, components: AnyObj): AnyObj | undefined {
+function resolveRef(
+  ref: string,
+  components: ProtoObject
+): ProtoObject | undefined {
   // Supports #/components/schemas/X and #/definitions/X
   const parts = ref.replace(/^#\//, '').split('/')
-  let node: any = { components, definitions: (components as AnyObj).definitions }
+  let node: any = {
+    components,
+    definitions: (components as ProtoObject).definitions
+  }
   for (const p of parts) {
     if (node[p] === undefined) return undefined
     node = node[p]
   }
-  return node as AnyObj
+  return node as ProtoObject
 }
 
-// ---------- Artillery step builder ----------
 
-function toArtilleryStep(ep: Endpoint): AnyObj {
-  const methodKey = ep.method.toLowerCase()
-  const step: AnyObj = {
-    [methodKey]: {
-      url: ep.url
+
+
+  function toArtilleryStep(ep: Endpoint): Record<string, ArtilleryRequest> {
+    const methodKey = ep.method.toLowerCase()
+    const request: ArtilleryRequest = { url: ep.url }
+  
+    if (ep.headers && isNonEmptyObject(ep.headers)) {
+      request.headers = ep.headers
     }
+    if (ep.qs && Object.keys(ep.qs).length) {
+      request.qs = ep.qs
+    }
+    if (ep.json !== undefined) {
+      request.json = ep.json
+    } else if (ep.body !== undefined) {
+      request.body = ep.body
+    }
+  
+    return { [methodKey]: request }
   }
-
-  if (ep.headers && Object.keys(ep.headers).length) {
-    step[methodKey].headers = ep.headers
-  }
-  if (ep.qs && Object.keys(ep.qs).length) {
-    step[methodKey].qs = ep.qs
-  }
-  if (ep.json !== undefined) {
-    step[methodKey].json = ep.json
-  } else if (ep.body !== undefined) {
-    (step[methodKey].body as string) = ep.body
-  }
-
-  return step
-}
 
 // ---------- URL helpers ----------
 
-export function splitUrl(raw: string): { base?: string; path: string; qs?: Record<string, string | number | boolean> } {
+export function splitUrl(raw: string): {
+  base?: string
+  path: string
+  qs?: Record<string, string | number | boolean>
+} {
   try {
     const u = new URL(raw)
     const qs: Record<string, string> = {}
     for (const [k, v] of u.searchParams.entries()) qs[k] = v
-    return { base: `${u.protocol}//${u.host}`, path: u.pathname || '/', qs: Object.keys(qs).length ? qs : undefined }
+    return {
+      base: `${u.protocol}//${u.host}`,
+      path: u.pathname || '/',
+      qs: Object.keys(qs).length ? qs : undefined
+    }
   } catch {
     // Not an absolute URL; try to split query manually
     const [path, query] = raw.split('?')
@@ -360,7 +422,7 @@ export function nameJoin(a?: string, b?: string): string {
   return a || b || ''
 }
 
-function defaultTarget(root: AnyObj): string | undefined {
+function defaultTarget(root: ProtoObject): string | undefined {
   if (isOpenAPI(root) && Array.isArray(root.servers) && root.servers[0]?.url) {
     return String(root.servers[0].url)
   }
