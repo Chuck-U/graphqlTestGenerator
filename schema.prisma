@@ -1,0 +1,643 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Location {
+  id                      Int           @id @default(autoincrement())
+  createdAt               DateTime      @default(now())
+  slug                    String
+  title                   String
+  address                 String?
+  quickLinks              QuickLink[]
+  heroImage               String?
+  headerPrefix            String?
+  headerText              String?
+  relatedLocations        Location[]    @relation("RelatedLocations")
+  miRadius                Float?        @default(0)
+  description             String?
+  metaTitle               String?
+  metaDescription         String?
+  noIndex                 Boolean?      @default(false)
+  contentPanels           TextPicture[]
+  geoLoc                  GeoLoc?       @relation(fields: [geoLocId], references: [id])
+  geo                     Json?
+  addressParts            Json?
+  updatedAt               DateTime      @updatedAt
+  updatedAtBy             String?
+  updatedByDbUser         String?
+  featuredCenterPlacement String?       @default("Standard")
+  isLuxury                Boolean?      @default(false)
+  customHeroCopy          String?
+  isDma                   Boolean?      @default(false)
+
+  centersTopFeed      Center[]      @relation("LocationTopFeed")
+  centersMiddleFeed   Center[]      @relation("LocationMiddleFeed")
+  centersFeatured     Center[]      @relation("LocationFeatured")
+  relatedLocationsRef Location[]    @relation("RelatedLocations")
+  centers             Center[]      @relation("CenterLocations")
+  children            Location[]    @relation("ParentLocations")
+  parent              Location?     @relation("ParentLocations", fields: [parentId], references: [id])
+  parentId            Int?
+  dmaLocations        Location[]    @relation("DmaLocations")
+  dma                 Location?     @relation("DmaLocations", fields: [dmaId], references: [id])
+  dmaId               Int?
+  geoLocId            Int?
+  relatedTerms        Term[]        @relation("RelatedTerms")
+  type                LocationType?
+  faqs                FAQ[]
+}
+
+enum LocationType {
+  City
+  Region
+  Country
+  Continent
+  ColloquialArea
+}
+
+enum TermType {
+  accepted_insurance
+  activity
+  aftercare
+  amenity
+  clientele
+  condition
+  insurance
+  language
+  price
+  setting
+  special_consideration
+  specialization
+  treatment_method
+  treatment_option
+  treatment_service
+  treatment_therapy
+  highlight
+}
+
+enum TermFeedMode {
+  NONE
+  PRIMARY_FOCUS_STRICT
+  PROVIDER_TYPE_STRICT
+  LOCATION_STRICT
+}
+
+model Term {
+  id                 Int           @id @default(autoincrement())
+  createdAt          DateTime      @default(now())
+  slug               String
+  title              String
+  site               Site?
+  quickLinks         QuickLink[]
+  type               TermType
+  heroImage          String?
+  headerPrefix       String?
+  headerText         String?
+  customHeaderText   String?
+  description        String?
+  metaTitle          String?
+  contentPanels      TextPicture[]
+  metaDescription    String?
+  noIndex            Boolean?      @default(false)
+  tooltipLink        String?
+  tooltipDescription String?
+  facetButton        Boolean?      @default(false)
+  relatedLocations   Location[]    @relation("RelatedTerms")
+  global             Boolean?      @default(false)
+  primaryFocus       String?
+  indexType          IndexType?
+  customHeroCopy     String?
+  feedMode           TermFeedMode  @default(NONE)
+
+  updatedAt       DateTime @updatedAt
+  updatedAtBy     String?
+  updatedByDbUser String?
+
+  insuranceLogo         String?
+  insuranceProviderLink String?
+
+  // Relation Fields
+  centerConditions            Center[] @relation("CenterConditions")
+  centerClientele             Center[] @relation("CenterClientele")
+  centerAcceptedInsurances    Center[] @relation("CenterAcceptedInsurances")
+  centerTreatmentOptions      Center[] @relation("CenterTreatmentOptions")
+  centerPrices                Center[] @relation("CenterPrices")
+  centerSpecialConsiderations Center[] @relation("CenterSpecialConsiderations")
+  centerLanguages             Center[] @relation("CenterLanguages")
+  centerAmenities             Center[] @relation("CenterAmenities")
+  centerActivities            Center[] @relation("CenterActivities")
+  centerSetting               Center[] @relation("CenterSetting")
+  centerPersonalAmenities     Center[] @relation("CenterPersonalAmenities")
+  centerIncludedAftercare     Center[] @relation("CenterIncludedAftercare")
+  centerAftercare             Center[] @relation("CenterAftercare")
+  centerTreatmentTherapies    Center[] @relation("CenterTreatmentTherapies")
+  centerOnsiteActivities      Center[] @relation("CenterOnsiteActivities")
+  centerOffSiteActivities     Center[] @relation("CenterOffsiteActivities")
+  centerTreatmentServices     Center[] @relation("CenterTreatmentServices")
+  centerArrangedAftercare     Center[] @relation("CenterArrangedAftercare")
+  centerOnsiteAmenities       Center[] @relation("CenterOnsiteAmenities")
+  centerNewSpecializations    Center[] @relation("CenterSpecializations")
+  centerTreatmentMethod       Center[] @relation("CenterTreatmentMethod")
+  centerOffsiteAmenities      Center[] @relation("CenterOffsiteAmenities")
+  isFilterable                Boolean? @default(false)
+  faqs                        FAQ[]
+
+  centersFeatured   Center[] @relation("TermFeatured")
+  centersMiddleFeed Center[] @relation("TermTopFeed")
+  centersTopFeed    Center[] @relation("TermMiddleFeed")
+
+  @@unique([title, type])
+}
+
+enum IndexType {
+  NO_INDEX
+  NO_FACET
+  NO_CITY_FACET
+  REGION_FACET_ONLY
+  COUNTRY_FACET_ONLY
+  FULL_INDEX
+}
+
+model Review {
+  id                  Int       @id @default(autoincrement())
+  center              Center    @relation(fields: [centerId], references: [id])
+  name                String?
+  year                String?
+  age                 Int?
+  reviewBody          String?
+  accommodationRating Int?
+  foodRating          Int?
+  treatmentRating     Int?
+  valueRating         Int?
+  overallRating       Int?
+  reviewerType        String?
+  centerId            Int
+  gender              String?
+  stayLength          String?
+  submitDate          DateTime?
+  agreement           Boolean?
+  recommend           Boolean?
+  conditionsTreated   String[]
+  response            String?
+  occupation          String?
+  pros                String[]
+  cons                String[]
+  location            String?
+}
+
+model Brand {
+  id                  Int           @id @default(autoincrement())
+  uuid                String        @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title               String
+  slug                String
+  email               String
+  brandSponsorTier    Int
+  longDescription     String
+  phoneNumbers        PhoneNumber[]
+  website             String?
+  yearFounded         Int?
+  facebook            String?
+  twitter             String?
+  instagram           String?
+  tiktok              String?
+  copperID            Int?
+  stockSymbol         String?
+  logo                String?
+  ceo                 String?
+  headquartersAddress String?
+  videoEmbed          String?
+  updatedAt           DateTime      @updatedAt
+  updatedAtBy         String?
+  updatedByDbUser     String?
+  news                CenterNews[]
+  teamMembers         CenterTeamMember[]
+
+  centers  Center[]
+  children Brand[]  @relation("ParentBrands")
+  parent   Brand?   @relation("ParentBrands", fields: [parentId], references: [id])
+  parentId Int?
+}
+
+model Center {
+  title                         String
+  slug                          String
+  id                            Int                 @id @default(autoincrement())
+  accredidation                 String?
+  googlePlaceID                 String?
+  createdAt                     String?
+  twitter                       String?
+  status                        CenterStatus        @default(PUBLISHED)
+  phoneNumbers                  PhoneNumber[]
+  verifiedCenter                Boolean             @default(false)
+  businessContact               String?
+  email                         String?
+  virtualTourEmbed              String?
+  shortDescription              String?
+  longDescription               String?
+  claimedDate                   String?
+  claimedEmail                  String?
+  textPicture                   TextPicture[]       @relation("CenterTextPicture")
+  certifications                Certification[]     @relation("CenterCertification")
+  cardSize                      CardSize
+  ownerEmail                    String?
+  foundedDate                   String?
+  template                      CenterTemplate
+  teamMembers                   CenterTeamMember[]  @relation("CenterTeamMembers")
+  featuredImage                 String?
+  highlights                    CenterHighlight[]
+  logo                          String?
+  news                          CenterNews[]
+  pricingLabel                  String?
+  slides                        String[]
+  termDescriptions              TermDescription[]
+  verifyInsuranceLink           String?
+  website                       String?
+  address                       String?
+  sponsorTier                   Int?
+  billingRate                   Float?
+  insuranceDescription          String?
+  site                          Site[]
+  locationLabel                 String?
+  formattedAddress              String?
+  testimonialBackground         String?
+  reviews                       Review[]
+  testimonials                  CenterTestimonial[]
+  claimed                       Boolean?
+  analyticsDashboard            String?
+  facebook                      String?
+  lengthLabel                   String?
+  ukSponsorTier                 Int?
+  verifiedOwner                 Boolean?
+  locationQuery                 String?
+  updatedAtBy                   String?
+  updatedByDbUser               String?
+  pricePerDay                   String?
+  occupancy                     String?
+  youtube                       String?
+  headerImage                   String?
+  budgetPacing                  Int?                @default(0)
+  formatedAddress               String?
+  ethicsStatement               String?
+  providerType                  String[]
+  cqc                           String?
+  primaryCta                    CenterCTA?          @default(call)
+  currency                      String?
+  pricePerUnit                  String?
+  paymentOptions                String?
+  bccEmails                     String?
+  navPhone                      String?
+  createdDate                   String?
+  priceLength                   PriceLength[]
+  priceLabel                    String?
+  cqcLink                       String?
+  cqcStatus                     String?
+  ourCentersHeader              String?
+  qualityExperience             Int?
+  qualityTreatment              Int?
+  qualityTrust                  Int?
+  qualityRenown                 Int?
+  qualityScore                  Float?
+  benefitsKey                   String?
+  benefitsProvider              String?
+  lastReviewed                  String?
+  lastReviewedBy                String?
+  clientDashboardAccessEmail    String?
+  clientDashboardPdfReportEmail String?
+  primaryFocus                  String?
+  primaryClientele              String?
+  smokingPolicy                 SmokingPolicy?
+  vapingPolicy                  SmokingPolicy?
+
+  furtherAiEnabled Boolean? @default(false)
+
+  faqs FAQ[]
+
+  // Todo: Make this a relation
+  ourCenters String[]
+
+  videoEmbed            String?
+  verifiedDescription   String?
+  geoLoc                GeoLoc?
+  prices                Term[]             @relation("CenterPrices")
+  treatmentOptions      Term[]             @relation("CenterTreatmentOptions")
+  amenities             Term[]             @relation("CenterAmenities")
+  activities            Term[]             @relation("CenterActivities")
+  settings              Term[]             @relation("CenterSetting")
+  personalAmenities     Term[]             @relation("CenterPersonalAmenities")
+  includedAftercare     Term[]             @relation("CenterIncludedAftercare")
+  aftercare             Term[]             @relation("CenterAftercare")
+  treatmentTherapies    Term[]             @relation("CenterTreatmentTherapies")
+  onSiteActivities      Term[]             @relation("CenterOnsiteActivities")
+  offSiteActivities     Term[]             @relation("CenterOffsiteActivities")
+  treatmentServices     Term[]             @relation("CenterTreatmentServices")
+  arrangedAftercare     Term[]             @relation("CenterArrangedAftercare")
+  specializations       Term[]             @relation("CenterSpecializations")
+  treatmentMethods      Term[]             @relation("CenterTreatmentMethod")
+  onSiteAmenities       Term[]             @relation("CenterOnsiteAmenities")
+  offSiteAmenities      Term[]             @relation("CenterOffsiteAmenities")
+  specialConsiderations Term[]             @relation("CenterSpecialConsiderations")
+  locations             Location[]         @relation("CenterLocations")
+  conditions            Term[]             @relation("CenterConditions")
+  clientele             Term[]             @relation("CenterClientele")
+  languages             Term[]             @relation("CenterLanguages")
+  acceptedInsurances    Term[]             @relation("CenterAcceptedInsurances")
+  clientID              Int?
+  thirdPartyReviews     ThirdPartyReview[]
+
+  termTopFeed        Term[]     @relation("TermTopFeed")
+  termMiddleFeed     Term[]     @relation("TermMiddleFeed")
+  termFeatured       Term[]     @relation("TermFeatured")
+  locationTopFeed    Location[] @relation("LocationTopFeed")
+  locationMiddleFeed Location[] @relation("LocationMiddleFeed")
+  locationFeatured   Location[] @relation("LocationFeatured")
+
+  brand   Brand? @relation(fields: [brandId], references: [id])
+  brandId Int?
+
+  updatedAt DateTime @updatedAt
+}
+
+// Create a CenterGroup model that has a name and a list of centers
+
+model ThirdPartyReview {
+  id          Int    @id @default(autoincrement())
+  center      Center @relation(fields: [centerId], references: [id])
+  platform    String
+  provider    String
+  providerId  String
+  reviewCount Int    @default(0)
+  rating      Float  @default(0)
+  centerId    Int
+}
+
+model TermDescription {
+  id          Int    @id @default(autoincrement())
+  center      Center @relation(fields: [centerId], references: [id])
+  term        String
+  description String
+  centerId    Int
+}
+
+model CenterNews {
+  id          Int     @id @default(autoincrement())
+  description String
+  link        String
+  title       String
+  center      Center? @relation(fields: [centerId], references: [id])
+  centerId    Int?
+  brand       Brand?  @relation(fields: [brandId], references: [id])
+  brandId     Int?
+}
+
+model CenterHighlight {
+  id     Int      @id @default(autoincrement())
+  title  String   @unique
+  icon   String?
+  center Center[]
+}
+
+model CenterTeamMember {
+  id             Int     @id @default(autoincrement())
+  image          String?
+  name           String?
+  position       String?
+  qualifications String?
+
+  center         Center?  @relation("CenterTeamMembers", fields: [centerId], references: [id])
+  centerId       Int?
+  brand          Brand?  @relation(fields: [brandId], references: [id])
+  brandId        Int?
+}
+
+model CenterTestimonial {
+  id       Int     @id @default(autoincrement())
+  content  String
+  name     String?
+  center   Center  @relation(fields: [centerId], references: [id])
+  centerId Int
+}
+
+enum CenterTemplate {
+  STANDARD
+  PREMIUM
+}
+
+enum CardSize {
+  STANDARD
+  PREMIUM
+}
+
+model FAQ {
+  id Int @id @default(autoincrement())
+
+  question String
+  answer   String
+  label    String?
+  link     String?
+
+  center   Center? @relation(fields: [centerId], references: [id])
+  centerId Int?
+
+  term   Term? @relation(fields: [termId], references: [id])
+  termId Int?
+
+  location   Location? @relation(fields: [locationId], references: [id])
+  locationId Int?
+}
+
+model QuickLink {
+  id         Int       @id @default(autoincrement())
+  label      String
+  link       String
+  Location   Location? @relation(fields: [locationId], references: [id])
+  locationId Int?
+  Term       Term?     @relation(fields: [termId], references: [id])
+  termId     Int?
+}
+
+enum CenterCTA {
+  call
+  message
+}
+
+model GeoLoc {
+  id       Int        @id @default(autoincrement())
+  lat      Decimal
+  lng      Decimal
+  center   Center?    @relation(fields: [centerId], references: [id])
+  centerId Int?       @unique
+  Location Location[]
+}
+
+model PhoneNumber {
+  id       Int     @id @default(autoincrement())
+  center   Center? @relation(fields: [centerId], references: [id])
+  label    String
+  number   String
+  centerId Int?
+  brand    Brand?  @relation(fields: [brandId], references: [id])
+  brandId  Int?
+}
+
+model Certification {
+  label  String
+  url    String?
+  image  String?
+  center Center  @relation("CenterCertification", fields: [centerId], references: [id])
+
+  centerId Int
+
+  @@unique([label, centerId])
+}
+
+model TextPicture {
+  id         Int       @id @default(autoincrement())
+  content    String?
+  image      String?
+  link       String?
+  title      String?
+  background String?
+  video      String?
+  center     Center?   @relation("CenterTextPicture", fields: [centerId], references: [id])
+  centerId   Int?
+  Location   Location? @relation(fields: [locationId], references: [id])
+  locationId Int?
+  Term       Term?     @relation(fields: [termId], references: [id])
+  termId     Int?
+}
+
+enum CenterStatus {
+  PUBLISHED
+  CLOSED
+  DRAFT
+  HIDDEN
+}
+
+model PriceLength {
+  id       Int     @id @default(autoincrement())
+  price    String?
+  length   String?
+  Center   Center? @relation(fields: [centerId], references: [id])
+  centerId Int?
+}
+
+enum Taxonomy {
+  AcceptedInsurance
+  Activity
+  Aftercare
+  Amenity
+  ArrangedAftercare
+  Clientele
+  Condition
+  IncludedAftercare
+  Language
+  OffsiteActivity
+  OffsiteAmenity
+  OnsiteActivity
+  OnsiteAmenity
+  PersonalAmenity
+  Setting
+  SpecialConsideration
+  Specialization
+  TreatmentMethod
+  TreatmentOption
+  TreatmentService
+  TreatmentTherapy
+}
+
+enum AdType {
+  MID_FEED
+  TOP_FEED
+  FEATURED
+}
+
+enum Site {
+  LUX
+  RPUK
+  RP
+  SAMHSA
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+enum UserTeam {
+  ADMIN
+  MARKETING
+  SALES
+  AD_OPS
+  CUSTOMER_SUCCESS
+  RESEARCH
+  NONE
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+  role          UserRole  @default(USER)
+  team          UserTeam  @default(NONE)
+}
+
+model BlacklistItem {
+  id           String    @id @default(cuid())
+  token        String    @unique
+  blockedCount Int       @default(0)
+  expires      DateTime?
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum SmokingPolicy {
+  PERMITTED_ANYWHERE
+  PERMITTED_DESIGNATED_AREA
+  NOT_PERMITTED
+}

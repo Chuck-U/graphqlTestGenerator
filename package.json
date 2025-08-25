@@ -1,0 +1,29 @@
+{
+  "name": "graphqlTestGenerator",
+  "packageManager": "yarn@4.9.1",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/**/*.ts",
+    "lint:fix": "eslint src/**/*.ts --fix",
+    "type-check": "tsc --noEmit",
+    "format": "prettier --write src/**/*.ts",
+    "format:check": "prettier --check src/**/*.ts"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.0.0",
+    "@ngneat/falso": "^8.0.2",
+    "@types/node": "^24.3.0",
+    "@typescript-eslint/eslint-plugin": "^8.40.0",
+    "@typescript-eslint/parser": "^8.40.0",
+    "eslint": "^9.34.0",
+    "eslint-plugin-import": "^2.32.0",
+    "prettier": "^3.6.2"
+  },
+  "dependencies": {
+    "artillery": "^2.0.24",
+    "axios": "^1.11.0",
+    "jest": "^30.0.5",
+    "typescript": "^5.9.2"
+  }
+}
